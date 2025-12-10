@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>法老密碼 v2.1.0 - 解密圖騰版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f5e6c8; /* [可修改] 背景底色 */
+            /* 背景紋理 */
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23e6c677' fill-opacity='0.2' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+
+        /* 3D 卡片翻轉效果 */
+        .pyramid-card { perspective: 1000px; width: 100%; height: 100%; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .card-back { transform: rotateY(180deg); }
+        .flipped .card-inner { transform: rotateY(180deg); }
+        
+        /* 骰子動畫 */
+        .dice { transition: transform 0.5s ease-out; }
+        .dice.rolling { animation: diceRoll 0.5s ease-in-out; }
+        @keyframes diceRoll { 0%{transform:rotateX(0) rotateY(0) rotateZ(0)} 50%{transform:rotateX(720deg) rotateY(360deg) rotateZ(180deg)} 100%{transform:rotateX(0) rotateY(0) rotateZ(0)} }
+        
+        /* 玩家當前狀態與卡片空位 */
+        .card-placeholder { border: 2px dashed #d4a85a; border-radius: 0.5rem; background-color: rgba(255,255,255,0.2); }
+        .player-card { transition: all 0.3s ease; }
+        .player-card:hover { transform: translateY(-3px); }
+        .current-player { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.5); border-color: #d97706; }
+        
+        /* 互動狀態樣式 */
+        .selected-for-action { box-shadow: 0 0 15px 5px rgba(34, 197, 94, 0.7); border: 2px solid #16a34a; transform: scale(1.02); }
+        .selected-card-ring { box-shadow: 0 0 0 4px #ef4444; transform: scale(1.05); z-index: 10; }
+        
+        /* 倒數計時緊急狀態動畫 (漂浮 + 放大) */
+        @keyframes urgentFloat { 0%, 100% { transform: translateY(0) scale(1.2); } 50% { transform: translateY(-5px) scale(1.3); } }
+        .timer-urgent { animation: urgentFloat 1s ease-in-out infinite; color: #dc2626 !important; text-shadow: 2px 2px 0px #fff; }
+
+        .edit-name-icon { cursor: pointer; user-select: none; margin-left: 8px; display: inline-block; opacity: 0.5; transition: opacity 0.2s; }
+        .edit-name-icon:hover { opacity: 1; }
+        
+        .clickable-dice { cursor: pointer; transition: background-color 0.2s; }
+        .clickable-dice:hover { background-color: #fceecb; transform: scale(1.05); }
+        
+        /* 訊息窗強調樣式 */
+        .message-highlight { color: #b45309; font-weight: 800; }
+        
+        /* Modal 背景模糊 */
+        .modal-backdrop { background-color: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); }
+    </style>
+</head>
+<body class="min-h-screen pb-12 text-slate-800">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <div class="text-center mb-8 relative">
+            <h1 class="text-4xl md:text-6xl font-black text-amber-800 mb-2 drop-shadow-sm tracking-wide">🏺 法老密碼 v2.1</h1>
+            <p class="text-xl text-amber-700 font-medium">Pharaoh's Code - 古埃及數學解謎試煉</p>
+        </div>
+        
+        <div id="game-container">
+            <div id="player-selection" class="bg-amber-50 rounded-2xl p-8 shadow-2xl border-4 border-amber-700 max-w-3xl mx-auto transform transition-all">
+                <h2 class="text-3xl font-bold text-center mb-8 text-amber-900">👥 請選擇探險隊人數</h2>
+                <div class="flex flex-wrap justify-center gap-6">
+                    <button class="player-count-btn bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-amber-300 font-bold py-4 px-8 rounded-xl text-2xl transition-all shadow-sm" data-count="2">2 人</button>
+                    <button class="player-count-btn bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-amber-300 font-bold py-4 px-8 rounded-xl text-2xl transition-all shadow-sm" data-count="3">3 人</button>
+                    <button class="player-count-btn bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-amber-300 font-bold py-4 px-8 rounded-xl text-2xl transition-all shadow-sm" data-count="4">4 人</button>
+                    <button class="player-count-btn bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-amber-300 font-bold py-4 px-8 rounded-xl text-2xl transition-all shadow-sm" data-count="5">5 人</button>
+                    <button class="player-count-btn bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-amber-300 font-bold py-4 px-8 rounded-xl text-2xl transition-all shadow-sm" data-count="6">6 人</button>
+                </div>
+                <div class="mt-10 text-center">
+                    <button id="start-game-btn" class="bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-bold py-4 px-12 rounded-full text-2xl shadow-lg transform hover:scale-105 transition-all opacity-50 cursor-not-allowed disabled:opacity-50" disabled>🚀 開始冒險</button>
+                </div>
+            </div>
+            
+            <div id="game-board" class="hidden">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 bg-white/80 backdrop-blur-sm rounded-xl p-4 shadow-md border border-amber-200">
+                    <div class="flex items-center gap-4">
+                        <div class="text-amber-900 font-bold text-xl bg-amber-200 px-4 py-1 rounded-full">Round <span id="round-counter" class="text-2xl">1</span></div>
+                        <div class="text-amber-800 font-bold text-lg">當前: <span id="current-player-name" class="text-amber-600">-</span></div>
+                    </div>
+                    
+                    <div class="flex items-center gap-4 mt-2 md:mt-0">
+                        <label class="flex items-center cursor-pointer select-none bg-amber-100 px-3 py-1 rounded-full hover:bg-amber-200 transition-colors border border-amber-300">
+                            <input type="checkbox" id="voice-toggle" class="sr-only peer">
+                            <span class="mr-2 text-xl filter grayscale peer-checked:grayscale-0 transition-all">🔇</span>
+                            <span class="text-amber-800 font-bold text-sm" id="voice-label">語音: 關</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <div class="lg:col-span-3 flex flex-col gap-6">
+                        
+                        <div class="bg-amber-50 rounded-2xl p-4 shadow-md border-2 border-amber-200 order-1">
+                            <h3 class="text-lg font-bold text-center mb-3 text-amber-800">🃏 寶藏庫</h3>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div class="bg-black/90 text-white rounded-lg p-2 text-center shadow">黑 <span id="black-remaining" class="font-bold ml-1">4</span></div>
+                                <div class="bg-red-600 text-white rounded-lg p-2 text-center shadow">紅 <span id="red-remaining" class="font-bold ml-1">9</span></div>
+                                <div class="bg-blue-600 text-white rounded-lg p-2 text-center shadow">藍 <span id="blue-remaining" class="font-bold ml-1">13</span></div>
+                                <div class="bg-yellow-400 text-black rounded-lg p-2 text-center shadow">黃 <span id="yellow-remaining" class="font-bold ml-1">22</span></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-amber-50 rounded-2xl p-5 shadow-lg border-2 border-amber-200 order-2">
+                            <h3 class="text-xl font-bold text-center mb-3 text-amber-800">🎲 命運骰子</h3>
+                            <div class="flex justify-center gap-2 mb-4" id="dice-container">
+                                <div id="dice-8" class="dice w-14 h-14 bg-white rounded-xl shadow-inner flex items-center justify-center text-2xl font-black text-amber-700 border-2 border-amber-300">-</div>
+                                <div id="dice-10" class="dice w-14 h-14 bg-white rounded-xl shadow-inner flex items-center justify-center text-2xl font-black text-amber-700 border-2 border-amber-300">-</div>
+                                <div id="dice-12" class="dice w-14 h-14 bg-white rounded-xl shadow-inner flex items-center justify-center text-2xl font-black text-amber-700 border-2 border-amber-300">-</div>
+                            </div>
+                            <button id="roll-dice-btn" class="w-full bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold py-3 px-4 rounded-xl shadow-md active:scale-95 transition-all flex justify-center items-center gap-2">
+                                <span>🎲</span> 擲出骰子
+                            </button>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-4 shadow-lg border-2 border-amber-300 flex-grow order-3">
+                            <h3 class="text-lg font-bold text-center mb-2 text-amber-800">🧮 破解圖騰</h3>
+                            <div id="action-player-display" class="text-center text-green-700 font-bold mb-1 min-h-[24px] text-sm"></div>
+                            
+                            <input type="text" id="formula-input" class="w-full p-3 border-2 border-amber-300 rounded-xl text-center text-xl font-bold text-slate-700 focus:outline-none focus:ring-4 focus:ring-amber-400 transition-all bg-amber-50" placeholder="點選卡片與玩家" disabled>
+                            
+                            <div id="operator-buttons" class="grid grid-cols-4 gap-2 mt-3 mb-3">
+                                <button class="operator-btn bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold py-2 rounded-lg transition-colors" data-value="+">+</button>
+                                <button class="operator-btn bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold py-2 rounded-lg transition-colors" data-value="-">-</button>
+                                <button class="operator-btn bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold py-2 rounded-lg transition-colors" data-value="*">×</button>
+                                <button class="operator-btn bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold py-2 rounded-lg transition-colors" data-value="/">÷</button>
+                                <button class="operator-btn bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold py-2 rounded-lg col-span-1 transition-colors" data-value="(">(</button>
+                                <button class="operator-btn bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold py-2 rounded-lg col-span-1 transition-colors" data-value=")">)</button>
+                                <button id="del-btn" class="bg-red-100 hover:bg-red-200 text-red-700 font-bold py-2 rounded-lg col-span-2 transition-colors border border-red-200">⬅️ DEL</button>
+                            </div>
+
+                            <button id="submit-formula-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all active:scale-95" disabled>✨ 驗證答案</button>
+                        </div>
+                    </div>
+                    
+                    <div class="lg:col-span-6 flex flex-col">
+                        <div class="relative bg-amber-100 rounded-3xl p-8 shadow-inner border-4 border-amber-300/50 flex flex-col items-center justify-center min-h-[500px]">
+                            
+                            <div id="timer-container" class="absolute top-4 left-4 hidden z-20 flex flex-col items-center">
+                                <div class="text-4xl animate-pulse filter drop-shadow-md">⌛</div>
+                                <div id="timer-text" class="text-amber-900 font-black text-3xl font-mono mt-1 drop-shadow-sm bg-white/50 px-2 rounded-lg">30</div>
+                                <span id="timer-pause-status" class="text-red-600 font-bold text-sm bg-white/90 px-2 rounded mt-1 hidden border border-red-200">暫停中</span>
+                            </div>
+
+                            <h3 class="text-2xl font-bold text-center mb-6 text-amber-800/50 uppercase tracking-widest">🏛️ 金字塔圖板</h3>
+                            
+                            <div id="pyramid-board" class="w-full max-w-lg mx-auto">
+                                <div class="pyramid-row mb-4 flex justify-center"><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="0"></div></div>
+                                <div class="pyramid-row mb-4 flex justify-center"><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="1"></div><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="2"></div></div>
+                                <div class="pyramid-row mb-4 flex justify-center"><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="3"></div><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="4"></div><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="5"></div></div>
+                                <div class="pyramid-row flex justify-center"><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="6"></div><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="7"></div><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="8"></div><div class="pyramid-card w-20 h-28 mx-2 card-placeholder" data-position="9"></div></div>
+                            </div>
+                        </div>
+                        
+                        <div id="game-message" class="mt-6 p-6 rounded-2xl bg-amber-50 border-l-8 border-amber-600 text-amber-900 text-center text-2xl font-medium shadow-lg min-h-[100px] flex items-center justify-center transition-all">
+                            準備開始遊戲！
+                        </div>
+                    </div>
+                    
+                    <div class="lg:col-span-3 flex flex-col h-full">
+                        <div class="bg-amber-50 rounded-2xl p-5 shadow-lg border-2 border-amber-200 flex flex-col h-full">
+                            <h3 class="text-xl font-bold text-center mb-4 text-amber-800">🏆 冒險者榜單</h3>
+                            <div id="players-container" class="flex flex-col gap-3 flex-grow overflow-y-auto pr-1">
+                                </div>
+                            
+                            <div id="action-buttons" class="mt-4 pt-4 border-t-2 border-amber-200 flex flex-col gap-3">
+                                <button id="ai-calculate-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed shadow transition-colors flex items-center justify-center gap-2" disabled>
+                                    <span>👁️</span> 法老王解密
+                                </button>
+                                <button id="force-end-game-btn" class="bg-red-700 hover:bg-red-800 text-white font-bold py-3 px-4 rounded-xl shadow transition-colors flex items-center justify-center gap-2">
+                                    <span>🏁</span> 結束遊戲
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="game-end" class="hidden">
+                <div class="bg-white rounded-3xl p-10 shadow-2xl border-4 border-amber-600 max-w-2xl mx-auto text-center mt-10">
+                    <h2 class="text-5xl font-black mb-8 text-amber-800">👑 傳奇誕生！</h2>
+                    
+                    <div id="winner-display" class="mb-8 p-6 bg-gradient-to-r from-amber-100 to-amber-200 rounded-2xl shadow-inner transform hover:scale-105 transition-transform">
+                        <p class="text-2xl text-amber-700 mb-2">法老王的繼承者</p>
+                        <p class="text-4xl font-black text-amber-900"><span id="winner-name"></span></p>
+                        <p class="text-3xl font-bold text-amber-800 mt-2">總分：<span id="winner-score"></span></p>
+                    </div>
+                    
+                    <div id="final-scores" class="mb-10 text-left">
+                        <h3 class="text-xl font-bold mb-4 text-amber-800 border-b-2 border-amber-200 pb-2">📊 最終排名</h3>
+                        <div id="final-scores-list" class="flex flex-col gap-3"></div>
+                    </div>
+                    
+                    <button id="play-again-btn" class="bg-amber-800 hover:bg-amber-900 text-white font-bold py-4 px-10 rounded-full text-xl shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all">
+                        🔄 再玩一次
+                    </button>
+                </div>
+            </div>
+
+            <div id="timeout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center modal-backdrop">
+                <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl border-4 border-amber-600 animate-[urgentFloat_0.5s_ease-out]">
+                    <div class="text-center">
+                        <div class="text-6xl mb-4">⌛</div>
+                        <h3 class="text-3xl font-black text-amber-900 mb-2">時間到！</h3>
+                        <p class="text-slate-600 mb-6">很遺憾沒有人搶答成功。來看看法老王的智慧吧：</p>
+                        
+                        <div class="bg-amber-100 p-4 rounded-xl border border-amber-300 mb-6">
+                            <p class="text-sm text-amber-800 mb-1">參考解答公式</p>
+                            <p id="timeout-solution-text" class="text-2xl font-bold text-indigo-700 font-mono tracking-wider">--</p>
+                        </div>
+
+                        <button id="timeout-confirm-btn" class="w-full bg-amber-700 hover:bg-amber-800 text-white font-bold py-3 rounded-xl shadow-lg text-lg transition-transform hover:scale-105">
+                            明白，進入下一輪 ➡️
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="game-instructions" class="mt-12 max-w-4xl mx-auto bg-amber-100/80 backdrop-blur rounded-2xl p-8 shadow-md border-2 border-amber-300 hidden">
+            <h2 class="text-2xl font-bold text-amber-900 text-center mb-6">📜 冒險指南</h2>
+            <div class="grid md:grid-cols-2 gap-8 text-amber-900">
+                <div>
+                    <h3 class="font-bold text-lg mb-2">🎮 基本操作</h3>
+                    <ul class="list-disc list-inside space-y-2 text-sm">
+                        <li><strong>修改姓名</strong>：點擊名字旁 ✏️ 圖示。</li>
+                        <li><strong>擲骰子</strong>：回合玩家點擊按鈕擲出 3 顆骰子。</li>
+                        <li><strong>搶答</strong>：先點擊「玩家卡片」，再點擊「金字塔卡片」。</li>
+                        <li><strong>輸入</strong>：利用下方的運算符號輸入公式。</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">⚡ 規則與計時</h3>
+                    <ul class="list-disc list-inside space-y-2 text-sm">
+                        <li><strong>目標</strong>：用加減乘除將 3 顆骰子算出卡片數字。</li>
+                        <li><strong>計時</strong>：第一人答對後，啟動 30 秒倒數。</li>
+                        <li><strong>暫停</strong>：輸入公式時，時間暫停。</li>
+                        <li><strong>DEL鍵</strong>：可刪除輸入錯誤的最後一個字元。</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+    window.addEventListener('DOMContentLoaded', () => {
+        // --- [核心狀態管理] ---
+        const gameState = { 
+            players: [], 
+            currentPlayerIndex: 0, 
+            selectedPlayerForActionIndex: null, 
+            round: 1, 
+            cards: {}, 
+            pyramid: Array(10).fill(null), 
+            dice: { d8: 0, d10: 0, d12: 0 }, 
+            gamePhase: 'setup', // setup, rolling, animating, thinking, timed, end
+            timerActive: false, 
+            timerValue: 30, 
+            timerInterval: null, 
+            selectedCardPosition: null, 
+            isPaused: false,
+            voiceEnabled: false
+        };
+
+        // --- [DOM 元素緩存] ---
+        const DOMElements = {
+            playerSelection: document.getElementById('player-selection'), 
+            gameBoard: document.getElementById('game-board'), 
+            gameEnd: document.getElementById('game-end'),
+            playerCountBtns: document.querySelectorAll('.player-count-btn'), 
+            startGameBtn: document.getElementById('start-game-btn'), 
+            rollDiceBtn: document.getElementById('roll-dice-btn'),
+            formulaInput: document.getElementById('formula-input'), 
+            submitFormulaBtn: document.getElementById('submit-formula-btn'), 
+            playersContainer: document.getElementById('players-container'),
+            gameMessage: document.getElementById('game-message'), 
+            timerContainer: document.getElementById('timer-container'), 
+            timerText: document.getElementById('timer-text'),
+            timerPauseStatus: document.getElementById('timer-pause-status'),
+            playAgainBtn: document.getElementById('play-again-btn'), 
+            currentPlayerName: document.getElementById('current-player-name'),
+            roundCounter: document.getElementById('round-counter'), 
+            actionPlayerDisplay: document.getElementById('action-player-display'),
+            cardRemains: { black: document.getElementById('black-remaining'), red: document.getElementById('red-remaining'), blue: document.getElementById('blue-remaining'), yellow: document.getElementById('yellow-remaining') },
+            diceContainer: document.getElementById('dice-container'), 
+            dices: { d8: document.getElementById('dice-8'), d10: document.getElementById('dice-10'), d12: document.getElementById('dice-12') },
+            operatorButtons: document.getElementById('operator-buttons'),
+            aiCalculateBtn: document.getElementById('ai-calculate-btn'), 
+            forceEndGameBtn: document.getElementById('force-end-game-btn'),
+            instructions: document.getElementById('game-instructions'),
+            voiceToggle: document.getElementById('voice-toggle'),
+            voiceLabel: document.getElementById('voice-label'),
+            // [v2.1 新增 DOM]
+            delBtn: document.getElementById('del-btn'),
+            timeoutModal: document.getElementById('timeout-modal'),
+            timeoutSolutionText: document.getElementById('timeout-solution-text'),
+            timeoutConfirmBtn: document.getElementById('timeout-confirm-btn')
+        };
+
+        // --- [音效資源] ---
+        const audioResources = {
+            tick: new Audio('https://komori.net/sound_os2/electric01/clock3.mp3'),
+            chime: new Audio('https://taira-komori.net/sound_os2/daily01/door_chime2.mp3') // [v2.1 修改]
+        };
+        audioResources.tick.load();
+        audioResources.chime.load();
+
+        // --- [語音合成功能] ---
+        function speak(text) {
+            if (!gameState.voiceEnabled || !window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-TW';
+            utterance.rate = 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- [工具函式] ---
+        function shuffleArray(array) { 
+            for (let i = array.length - 1; i > 0; i--) { 
+                const j = Math.floor(Math.random() * (i + 1)); 
+                [array[i], array[j]] = [array[j], array[i]]; 
+            } 
+            return array; 
+        }
+
+        function createPredefinedCards() {
+            const numbers = {
+                yellow: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 17, 21, 30, 36, 40],
+                blue: [19, 22, 27, 28, 32, 35, 42, 48, 56, 60, 72, 25, 45],
+                red: [23, 26, 33, 50, 54, 70, 80, 44, 63],
+                black: [49, 64, 84, 90]
+            };
+            const points = { yellow: 1, blue: 2, red: 4, black: 6 };
+            gameState.cards = {};
+            for (const color in numbers) {
+                gameState.cards[color] = shuffleArray([...numbers[color]]).map((num, i) => ({ id: `${color}-${i}`, color, number: num, points: points[color], inDeck: true }));
+            }
+        }
+
+        // --- [遊戲流程控制] ---
+
+        function initializeGame() {
+            gameState.players = Array.from({ length: gameState.playerCount }, (_, i) => ({ id: i, name: `玩家 ${i + 1}`, score: 0, cards: [] }));
+            createPredefinedCards();
+            fillPyramid(); 
+            updateCardCounters(); 
+            renderPlayers(); 
+            updateCurrentPlayer();
+            
+            DOMElements.playerSelection.classList.add('hidden');
+            DOMElements.gameBoard.classList.remove('hidden');
+            DOMElements.instructions.classList.remove('hidden');
+            
+            const startMsg = `歡迎來到法老密碼！輪到 ${gameState.players[0].name} 擲骰子。`;
+            DOMElements.gameMessage.innerHTML = `<span class="message-highlight">${startMsg}</span>`;
+            speak("遊戲開始，" + startMsg);
+            
+            gameState.gamePhase = 'rolling';
+            updateButtonStates();
+        }
+
+        function fillPyramid() {
+            gameState.pyramid.fill(null); 
+            let position = 0;
+            const fill = (color, count) => { for (let i = 0; i < count; i++) addCardToPyramid(color, position++); };
+            fill('black', 1); fill('red', 2); fill('blue', 3); fill('yellow', 4);
+            renderPyramid();
+        }
+
+        function addCardToPyramid(color, position) {
+            const availableCards = gameState.cards[color].filter(c => c.inDeck);
+            if (!availableCards.length) { gameState.pyramid[position] = null; return false; }
+            const card = availableCards.shift(); 
+            card.inDeck = false; 
+            gameState.pyramid[position] = card;
+            return true;
+        }
+
+        function renderPyramid() {
+            document.querySelectorAll('.pyramid-card').forEach((el, index) => {
+                el.innerHTML = ''; 
+                el.className = 'pyramid-card w-20 h-28 mx-2 transition-transform duration-300';
+                
+                const card = gameState.pyramid[index];
+                if (card) {
+                    el.classList.add('cursor-pointer');
+                    const colorClasses = getCardColorClass(card.color);
+                    
+                    el.innerHTML = `
+                        <div class="card-inner">
+                            <div class="card-front ${colorClasses} rounded-lg shadow-md border border-white/20">
+                                <div class="text-3xl font-black">${card.number}</div>
+                            </div>
+                            <div class="card-back ${colorClasses} rounded-lg shadow-md border border-white/20">
+                                <div class="text-2xl font-bold">${card.points}分</div>
+                            </div>
+                        </div>`;
+                    el.onclick = () => selectCard(index);
+                } else { 
+                    el.classList.add('card-placeholder'); 
+                }
+            });
+        }
+        
+        function getCardColorClass(c) { 
+            return { 
+                black: 'bg-slate-900 text-white', 
+                red: 'bg-red-600 text-white', 
+                blue: 'bg-blue-600 text-white', 
+                yellow: 'bg-yellow-400 text-black' 
+            }[c] || 'bg-gray-200'; 
+        }
+
+        function renderPlayers() {
+            DOMElements.playersContainer.innerHTML = '';
+            gameState.players.forEach((player, index) => {
+                const card = document.createElement('div');
+                const isCurrent = index === gameState.currentPlayerIndex;
+                const isSelected = index === gameState.selectedPlayerForActionIndex;
+                
+                card.className = `player-card p-3 rounded-xl bg-white shadow-sm border border-amber-100 cursor-pointer 
+                    ${isCurrent ? 'current-player bg-amber-50' : ''} 
+                    ${isSelected ? 'selected-for-action' : ''}`;
+                
+                card.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center">
+                            <span class="font-bold text-lg name-display text-slate-700">${player.name}</span>
+                            <span class="edit-name-icon" title="修改名稱">✏️</span>
+                        </div>
+                        <div class="text-amber-600 font-black text-xl">${player.score} <span class="text-xs text-amber-400">pts</span></div>
+                    </div>
+                    <div class="mt-1 flex gap-1 flex-wrap">
+                        ${player.cards.map(c => `<div class="w-3 h-3 rounded-full ${getMiniDotColor(c.color)}"></div>`).join('')}
+                    </div>`;
+                
+                // 姓名編輯邏輯
+                const nameDisplay = card.querySelector('.name-display');
+                const editIcon = card.querySelector('.edit-name-icon');
+                const saveName = () => {
+                    const newName = nameDisplay.innerText.trim();
+                    if (newName) player.name = newName; else nameDisplay.innerText = player.name;
+                    nameDisplay.contentEditable = false; nameDisplay.classList.remove('bg-amber-100', 'px-1', 'rounded'); editIcon.innerText = '✏️';
+                    if (isCurrent) updateCurrentPlayer();
+                };
+                editIcon.addEventListener('click', e => {
+                    e.stopPropagation();
+                    if (nameDisplay.isContentEditable) { saveName(); } 
+                    else {
+                        nameDisplay.contentEditable = true; nameDisplay.classList.add('bg-amber-100', 'px-1', 'rounded'); editIcon.innerText = '✔️';
+                        nameDisplay.focus();
+                        const range = document.createRange(); range.selectNodeContents(nameDisplay);
+                        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                    }
+                });
+                nameDisplay.addEventListener('blur', () => { if(nameDisplay.isContentEditable) saveName(); });
+                nameDisplay.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+                
+                card.addEventListener('click', () => selectPlayerForAction(index));
+                DOMElements.playersContainer.appendChild(card);
+            });
+        }
+        
+        function getMiniDotColor(c) { return { black: 'bg-black', red: 'bg-red-500', blue: 'bg-blue-500', yellow: 'bg-yellow-400' }[c]; }
+
+        function selectPlayerForAction(index) {
+            if (!['thinking', 'timed'].includes(gameState.gamePhase)) return;
+            
+            if (gameState.selectedPlayerForActionIndex !== index) {
+                gameState.selectedPlayerForActionIndex = index;
+                DOMElements.actionPlayerDisplay.textContent = `📝 作答者: ${gameState.players[index].name}`;
+                speak(`已選擇 ${gameState.players[index].name}，請選擇卡片。`);
+                renderPlayers();
+                DOMElements.gameMessage.innerHTML = `已選擇 <span class="font-bold text-amber-700">${gameState.players[index].name}</span>，請點選要解答的卡片！`;
+                
+                DOMElements.formulaInput.placeholder = "請點選金字塔上的卡片";
+                DOMElements.formulaInput.value = "";
+                if(gameState.selectedCardPosition !== null) {
+                    DOMElements.formulaInput.disabled = false;
+                    DOMElements.formulaInput.focus();
+                    speak("請輸入公式");
+                    DOMElements.gameMessage.innerHTML = "請輸入計算公式！";
+                }
+            }
+        }
+
+        function updateCurrentPlayer() { 
+            DOMElements.currentPlayerName.textContent = `${gameState.players[gameState.currentPlayerIndex].name}`; 
+            renderPlayers(); 
+        }
+        
+        function updateCardCounters() { 
+            for (const color in DOMElements.cardRemains) { 
+                DOMElements.cardRemains[color].textContent = gameState.cards[color].filter(c => c.inDeck).length; 
+            } 
+        }
+
+        // --- 數學運算邏輯 ---
+        function getPermutations(arr) { if (arr.length === 1) return [arr]; const perms = []; for (let i = 0; i < arr.length; i++) { const first = arr[i], rest = arr.slice(0, i).concat(arr.slice(i + 1)); getPermutations(rest).forEach(sub => perms.push([first, ...sub])); } return perms; }
+        
+        function findSolution(nums) {
+            const ops = ['+', '-', '*', '/']; 
+            const pyramidNumbers = new Set(gameState.pyramid.filter(Boolean).map(c => c.number));
+            for (const p of getPermutations(nums)) {
+                const [a, b, c] = p;
+                for (const op1 of ops) for (const op2 of ops) {
+                    try { 
+                        const r1 = eval(`(${a}${op1}${b})${op2}${c}`); 
+                        if (pyramidNumbers.has(r1) && Math.abs(r1 - Math.round(r1)) < 0.001) return { found: true, formula: `${r1} = (${a} ${op1} ${b}) ${op2} ${c}` };
+                        const r2 = eval(`${a}${op1}(${b}${op2}${c})`); 
+                        if (pyramidNumbers.has(r2) && Math.abs(r2 - Math.round(r2)) < 0.001) return { found: true, formula: `${r2} = ${a} ${op1} (${b} ${op2} ${c})` }; 
+                    } catch (e) {}
+                }
+            } 
+            return { found: false };
+        }
+
+        // --- 核心互動：擲骰 ---
+        function rollDice() {
+            if (gameState.gamePhase !== 'rolling') return;
+            gameState.gamePhase = 'animating'; 
+            updateButtonStates();
+            
+            Object.values(DOMElements.dices).forEach(d => d.classList.add('rolling'));
+            DOMElements.gameMessage.textContent = '🎲 命運轉動中...';
+            
+            setTimeout(() => {
+                gameState.dice.d8 = Math.floor(Math.random() * 8) + 1; 
+                gameState.dice.d10 = Math.floor(Math.random() * 10) + 1; 
+                gameState.dice.d12 = Math.floor(Math.random() * 12) + 1;
+                
+                DOMElements.dices.d8.textContent = gameState.dice.d8; 
+                DOMElements.dices.d10.textContent = gameState.dice.d10; 
+                DOMElements.dices.d12.textContent = gameState.dice.d12;
+                
+                Object.values(DOMElements.dices).forEach(d => d.classList.remove('rolling'));
+
+                if (!findSolution([gameState.dice.d8, gameState.dice.d10, gameState.dice.d12]).found) {
+                    DOMElements.gameMessage.innerHTML = '<span class="text-red-600 font-bold">❌ 無解！請重新擲骰子。</span>';
+                    speak("無法計算出任何數字，請重新擲骰子。");
+                    gameState.gamePhase = 'rolling';
+                } else {
+                    gameState.gamePhase = 'thinking';
+                    const nums = `${gameState.dice.d8}, ${gameState.dice.d10}, ${gameState.dice.d12}`;
+                    DOMElements.gameMessage.innerHTML = `骰出 <span class="font-bold">${nums}</span>。請選擇玩家搶答！`;
+                    speak("請選擇玩家進行搶答。");
+                }
+                updateButtonStates();
+            }, 800);
+        }
+        
+        // --- 核心互動：選卡 ---
+        function selectCard(position) {
+            if (!['thinking', 'timed'].includes(gameState.gamePhase) || !gameState.pyramid[position]) return;
+            
+            document.querySelectorAll('.pyramid-card').forEach(el => el.classList.remove('selected-card-ring'));
+            
+            gameState.selectedCardPosition = position;
+            
+            const cards = document.querySelectorAll('.pyramid-card');
+            if(cards[position]) cards[position].classList.add('selected-card-ring');
+
+            const card = gameState.pyramid[position];
+            
+            if (gameState.selectedPlayerForActionIndex === null) {
+                DOMElements.gameMessage.textContent = `已鎖定數字 ${card.number}，請點選左側玩家！`;
+                speak(`選擇了數字 ${card.number}，請選擇作答玩家。`);
+            } else {
+                DOMElements.gameMessage.textContent = `目標: ${card.number}。請輸入公式！`;
+                DOMElements.formulaInput.placeholder = `目標: ${card.number} (使用 ${gameState.dice.d8},${gameState.dice.d10},${gameState.dice.d12})`;
+                DOMElements.formulaInput.disabled = false;
+                DOMElements.formulaInput.focus();
+                speak("請輸入公式。");
+            }
+        }
+
+        function checkFormula() {
+            if (gameState.selectedPlayerForActionIndex === null) { 
+                DOMElements.gameMessage.textContent = '⚠️ 請先點選一位作答的玩家！'; 
+                speak("請先點選玩家");
+                return; 
+            }
+            if (gameState.selectedCardPosition === null) { 
+                DOMElements.gameMessage.textContent = '⚠️ 請先選擇一張卡片！'; 
+                speak("請先選擇卡片");
+                return; 
+            }
+            const formula = DOMElements.formulaInput.value.trim(); 
+            if (!formula) { 
+                DOMElements.gameMessage.textContent = '⚠️ 請輸入計算公式！'; 
+                return; 
+            }
+            
+            const targetNumber = gameState.pyramid[gameState.selectedCardPosition].number;
+            const dice = [gameState.dice.d8, gameState.dice.d10, gameState.dice.d12];
+            const formulaNums = (formula.match(/\d+/g) || []).map(Number);
+            
+            // 驗證是否只用了三個骰子
+            if (JSON.stringify(dice.sort((a,b)=>a-b)) !== JSON.stringify(formulaNums.sort((a,b)=>a-b))) { 
+                DOMElements.gameMessage.innerHTML = '<span class="text-red-600">錯誤：必須精確使用三顆骰子的點數各一次！</span>';
+                speak("公式錯誤，必須使用三顆骰子的點數。");
+                return; 
+            }
+            
+            try {
+                const cleanFormula = formula.replace(/[^-()\d/*+.\s]/g, '');
+                const result = new Function(`return ${cleanFormula}`)();
+                
+                if (Math.abs(result - targetNumber) < 0.0001) {
+                    handleCorrectFormula();
+                } else { 
+                    DOMElements.gameMessage.innerHTML = `計算結果 <span class="font-bold text-red-600">${result}</span> ≠ 目標 <span class="font-bold">${targetNumber}</span>。請重試！`; 
+                    speak("答案錯誤，請重試。");
+                }
+            } catch (e) { 
+                DOMElements.gameMessage.textContent = '公式格式錯誤，請重新輸入！'; 
+                speak("格式錯誤。");
+            }
+        }
+        
+        function handleCorrectFormula() {
+            const card = gameState.pyramid[gameState.selectedCardPosition];
+            const player = gameState.players[gameState.selectedPlayerForActionIndex];
+            
+            player.score += card.points; 
+            player.cards.push(card);
+            gameState.pyramid[gameState.selectedCardPosition] = null;
+            
+            renderPyramid();
+            renderPlayers();
+            DOMElements.formulaInput.value = ''; 
+            DOMElements.formulaInput.placeholder = "等待選擇...";
+            DOMElements.formulaInput.disabled = true;
+            DOMElements.actionPlayerDisplay.textContent = '';
+            gameState.selectedCardPosition = null; 
+            gameState.selectedPlayerForActionIndex = null;
+            
+            const successMsg = `🎉 恭喜！${player.name} 獲得 ${card.points} 分！`;
+            DOMElements.gameMessage.innerHTML = `<span class="text-green-700 font-bold">${successMsg}</span>`;
+            speak(successMsg);
+            
+            updateButtonStates();
+
+            // 檢查是否還有解
+            if (!findSolution([gameState.dice.d8, gameState.dice.d10, gameState.dice.d12]).found) {
+                DOMElements.gameMessage.innerHTML += `<div class="text-sm mt-2 text-slate-500">已無解，3秒後進入下一輪...</div>`;
+                speak("圖板上已無可解數字，即將進入下一輪。");
+                if (gameState.timerActive) clearInterval(gameState.timerInterval);
+                setTimeout(prepareNextRound, 3000);
+            } else {
+                DOMElements.gameMessage.innerHTML += `<div class="text-sm mt-1 text-red-600 animate-pulse">⏳ 搶答倒數開始！</div>`;
+                if (!gameState.timerActive) { 
+                    startTimer(); 
+                }
+            }
+        }
+        
+        // --- [計時器邏輯 v2.1: 修正倒數與結束彈窗] ---
+        
+        function startTimer() {
+            gameState.gamePhase = 'timed'; 
+            gameState.timerActive = true; 
+            gameState.isPaused = false;
+            updateButtonStates();
+            
+            DOMElements.timerContainer.classList.remove('hidden'); 
+            DOMElements.timerText.textContent = gameState.timerValue = 30;
+            
+            speak("計時開始，剩餘30秒。");
+            
+            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+            
+            gameState.timerInterval = setInterval(() => { 
+                gameState.timerValue--;
+                
+                if (gameState.timerValue <= 10 && gameState.timerValue > 0) {
+                    DOMElements.timerText.classList.add('timer-urgent');
+                    audioResources.tick.currentTime = 0;
+                    audioResources.tick.play().catch(e => {});
+                    if(gameState.timerValue === 10) speak("剩餘10秒");
+                }
+                
+                if (gameState.timerValue <= 0) { 
+                    DOMElements.timerText.textContent = 0; 
+                    showTimeUpModal(); // [v2.1 修改] 觸發彈窗邏輯
+                } else { 
+                    DOMElements.timerText.textContent = gameState.timerValue; 
+                } 
+            }, 1000);
+        }
+
+        function pauseTimer() { 
+            if (gameState.timerActive && !gameState.isPaused) { 
+                clearInterval(gameState.timerInterval); 
+                gameState.isPaused = true; 
+                DOMElements.timerPauseStatus.classList.remove('hidden'); 
+            } 
+        }
+
+        function resumeTimer() {
+            if (gameState.timerActive && gameState.isPaused) {
+                gameState.isPaused = false; 
+                DOMElements.timerPauseStatus.classList.add('hidden');
+                
+                gameState.timerInterval = setInterval(() => { 
+                    gameState.timerValue--;
+                    
+                    if (gameState.timerValue <= 10 && gameState.timerValue > 0) {
+                        DOMElements.timerText.classList.add('timer-urgent');
+                        audioResources.tick.currentTime = 0;
+                        audioResources.tick.play().catch(e => {});
+                    }
+
+                    if (gameState.timerValue <= 0) { 
+                        DOMElements.timerText.textContent = 0; 
+                        showTimeUpModal(); 
+                    } else { 
+                        DOMElements.timerText.textContent = gameState.timerValue; 
+                    } 
+                }, 1000);
+            }
+        }
+        
+        // [v2.1 新增] 顯示時間到彈窗並計算 AI 答案
+        function showTimeUpModal() {
+            if(gameState.timerInterval) clearInterval(gameState.timerInterval);
+            
+            audioResources.chime.play().catch(e => {});
+            speak("時間到，請查看法老王的解答。");
+            
+            // 計算一個解答作為範例
+            const solution = findSolution([gameState.dice.d8, gameState.dice.d10, gameState.dice.d12]);
+            const solutionText = solution.found ? solution.formula.replace(/[\*\/\+\-\=]/g, " $& ") : "無解";
+            
+            DOMElements.timeoutSolutionText.textContent = solutionText;
+            DOMElements.timeoutModal.classList.remove('hidden');
+        }
+
+        // [v2.1 修改] 確認後才進入下一輪
+        DOMElements.timeoutConfirmBtn.addEventListener('click', () => {
+            DOMElements.timeoutModal.classList.add('hidden');
+            prepareNextRound();
+        });
+
+        function prepareNextRound() {
+            gameState.timerActive = false; 
+            DOMElements.timerContainer.classList.add('hidden'); 
+            DOMElements.timerPauseStatus.classList.add('hidden');
+            DOMElements.timerText.classList.remove('timer-urgent');
+            
+            if (!refillPyramid()) { 
+                endGame(); 
+                return; 
+            }
+            
+            gameState.currentPlayerIndex = (gameState.currentPlayerIndex + 1) % gameState.players.length;
+            if (gameState.currentPlayerIndex === 0) { 
+                gameState.round++; 
+                DOMElements.roundCounter.textContent = gameState.round; 
+                speak(`進入第 ${gameState.round} 回合`);
+            }
+            
+            updateCurrentPlayer();
+            gameState.selectedPlayerForActionIndex = null; 
+            gameState.selectedCardPosition = null;
+            document.querySelectorAll('.pyramid-card').forEach(el => el.classList.remove('selected-card-ring'));
+            DOMElements.actionPlayerDisplay.textContent = ''; 
+            
+            gameState.gamePhase = 'rolling';
+            updateButtonStates();
+            
+            DOMElements.formulaInput.value = '';
+            const nextMsg = `輪到 ${gameState.players[gameState.currentPlayerIndex].name} 擲骰子！`;
+            DOMElements.gameMessage.textContent = nextMsg;
+            speak(nextMsg);
+        }
+        
+        function refillPyramid() {
+            let allRefilled = true;
+            for (let i = 0; i < gameState.pyramid.length; i++) {
+                if (gameState.pyramid[i] === null) {
+                    let color = (i === 0) ? 'black' : (i <= 2) ? 'red' : (i <= 5) ? 'blue' : 'yellow';
+                    if (!addCardToPyramid(color, i)) allRefilled = false;
+                }
+            }
+            renderPyramid(); 
+            updateCardCounters(); 
+            return allRefilled;
+        }
+        
+        function endGame() {
+            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+            const sortedPlayers = [...gameState.players].sort((a, b) => b.score - a.score);
+            const winner = sortedPlayers[0];
+            
+            document.getElementById('winner-name').textContent = winner ? winner.name : '無';
+            document.getElementById('winner-score').textContent = winner ? winner.score + '分' : '0';
+            
+            const list = document.getElementById('final-scores-list'); 
+            list.innerHTML = '';
+            sortedPlayers.forEach((p, i) => {
+                const item = document.createElement('div');
+                item.className = `p-3 ${i === 0 ? 'bg-amber-200 border-amber-400' : 'bg-slate-50 border-slate-200'} border rounded-xl flex justify-between items-center`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="font-black text-amber-900 w-8 text-center">${i + 1}.</span>
+                        <span class="text-slate-800 font-medium">${p.name}</span>
+                        ${i === 0 ? '👑' : ''}
+                    </div>
+                    <span class="font-bold text-lg">${p.score} 分</span>`;
+                list.appendChild(item);
+            });
+            
+            DOMElements.gameBoard.classList.add('hidden'); 
+            DOMElements.instructions.classList.add('hidden'); 
+            DOMElements.gameEnd.classList.remove('hidden');
+            
+            speak(`遊戲結束！恭喜 ${winner.name} 獲得勝利，總分 ${winner.score} 分。`);
+        }
+        
+        function resetGame() {
+            if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+            const voice = gameState.voiceEnabled;
+            Object.assign(gameState, { 
+                players: [], currentPlayerIndex: 0, selectedPlayerForActionIndex: null, 
+                round: 1, gamePhase: 'setup', selectedCardPosition: null, 
+                timerActive: false, isPaused: false, voiceEnabled: voice 
+            });
+            
+            Object.values(DOMElements.dices).forEach(d => {d.textContent = '-'; d.classList.remove('clickable-dice');});
+            DOMElements.formulaInput.value = ''; 
+            DOMElements.roundCounter.textContent = '1'; 
+            DOMElements.actionPlayerDisplay.textContent = '';
+            
+            DOMElements.gameEnd.classList.add('hidden'); 
+            DOMElements.playerSelection.classList.remove('hidden'); 
+            
+            DOMElements.playerCountBtns.forEach(btn => {
+                btn.classList.remove('bg-amber-600', 'text-white', 'scale-110', 'ring-4', 'ring-amber-300');
+                btn.classList.add('bg-amber-100', 'text-amber-900');
+            });
+            
+            DOMElements.startGameBtn.disabled = true; 
+            DOMElements.startGameBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            updateButtonStates();
+        }
+
+        function updateButtonStates() {
+            const isRollingPhase = gameState.gamePhase === 'rolling';
+            const isThinkingPhase = ['thinking', 'timed'].includes(gameState.gamePhase);
+            
+            DOMElements.rollDiceBtn.disabled = !isRollingPhase;
+            if(!isRollingPhase) DOMElements.rollDiceBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            else DOMElements.rollDiceBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            DOMElements.formulaInput.disabled = !isThinkingPhase;
+            DOMElements.submitFormulaBtn.disabled = !isThinkingPhase;
+            DOMElements.aiCalculateBtn.disabled = !isThinkingPhase;
+            
+            Object.values(DOMElements.dices).forEach(diceEl => {
+                diceEl.classList.toggle('clickable-dice', isThinkingPhase);
+                if(isThinkingPhase) diceEl.title = "點擊插入數字";
+                else diceEl.removeAttribute('title');
+            });
+        }
+        
+        function insertAtCursor(input, text) {
+            const start = input.selectionStart; 
+            const end = input.selectionEnd;
+            const value = input.value;
+            if (text === '()') {
+                input.value = value.substring(0, start) + '()' + value.substring(end);
+                input.selectionStart = input.selectionEnd = start + 1;
+            } else {
+                input.value = value.substring(0, start) + text + value.substring(end);
+                input.selectionStart = input.selectionEnd = start + text.length;
+            }
+            input.focus();
+            input.dispatchEvent(new Event('input'));
+        }
+
+        // [v2.1 新增] 刪除功能
+        function deleteAtCursor(input) {
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const value = input.value;
+            
+            // 如果有選取範圍，刪除選取範圍
+            if (start !== end) {
+                input.value = value.substring(0, start) + value.substring(end);
+                input.selectionStart = input.selectionEnd = start;
+            } else if (start > 0) {
+                // 刪除游標前一個字元
+                input.value = value.substring(0, start - 1) + value.substring(end);
+                input.selectionStart = input.selectionEnd = start - 1;
+            }
+            input.focus();
+            input.dispatchEvent(new Event('input')); // 觸發暫停邏輯
+        }
+
+        // --- 事件監聽 ---
+        
+        DOMElements.playerCountBtns.forEach(btn => btn.addEventListener('click', () => {
+            DOMElements.playerCountBtns.forEach(b => {
+                b.classList.remove('bg-amber-600', 'text-white', 'scale-110', 'ring-4', 'ring-amber-300');
+                b.classList.add('bg-amber-100', 'text-amber-900');
+            });
+            btn.classList.remove('bg-amber-100', 'text-amber-900');
+            btn.classList.add('bg-amber-600', 'text-white', 'scale-110', 'ring-4', 'ring-amber-300');
+            
+            DOMElements.startGameBtn.disabled = false; 
+            DOMElements.startGameBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            gameState.playerCount = parseInt(btn.dataset.count);
+        }));
+        
+        DOMElements.voiceToggle.addEventListener('change', (e) => {
+            gameState.voiceEnabled = e.target.checked;
+            DOMElements.voiceLabel.textContent = gameState.voiceEnabled ? "語音: 開" : "語音: 關";
+            if(gameState.voiceEnabled) speak("語音導覽已開啟");
+        });
+
+        DOMElements.startGameBtn.addEventListener('click', initializeGame);
+        DOMElements.rollDiceBtn.addEventListener('click', rollDice);
+        DOMElements.submitFormulaBtn.addEventListener('click', checkFormula);
+        DOMElements.playAgainBtn.addEventListener('click', resetGame);
+        DOMElements.forceEndGameBtn.addEventListener('click', () => { if (confirm('您確定要提早結束遊戲並結算成績嗎？')) endGame(); });
+        
+        DOMElements.aiCalculateBtn.addEventListener('click', () => {
+            DOMElements.aiCalculateBtn.disabled = true;
+            const solution = findSolution([gameState.dice.d8, gameState.dice.d10, gameState.dice.d12]);
+            if(solution.found){
+                DOMElements.gameMessage.innerHTML = `👁️ 法老王開示：<br><span class="font-bold text-blue-700 text-xl">${solution.formula}</span>`;
+                speak("法老王賜予解答，公式是 " + solution.formula.replace(/[\*\/\+\-\=]/g, " "));
+                // AI 提示後依然走倒數邏輯，或是可選擇直接結束
+            }
+        });
+
+        DOMElements.formulaInput.addEventListener('focus', pauseTimer);
+        DOMElements.formulaInput.addEventListener('blur', () => {
+             if(gameState.gamePhase === 'timed') resumeTimer();
+        });
+
+        DOMElements.operatorButtons.addEventListener('click', e => {
+            // [v2.1] 處理刪除鍵
+            if (e.target.id === 'del-btn' && !DOMElements.formulaInput.disabled) {
+                deleteAtCursor(DOMElements.formulaInput);
+                return;
+            }
+            if (e.target.classList.contains('operator-btn') && !DOMElements.formulaInput.disabled) {
+                insertAtCursor(DOMElements.formulaInput, e.target.dataset.value);
+            }
+        });
+
+        DOMElements.diceContainer.addEventListener('click', e => {
+            if (e.target.classList.contains('clickable-dice')) {
+                const number = e.target.textContent;
+                if(!isNaN(number)) insertAtCursor(DOMElements.formulaInput, number);
+            }
+        });
+
+        resetGame(); 
+    });
+    </script>
+</body>
+</html>
